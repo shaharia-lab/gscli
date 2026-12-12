@@ -1,0 +1,44 @@
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+minimum_pre_commit_version: "3.2.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: check-yaml
+      - id: check-json
+      - id: no-commit-to-branch
+        args: ["--branch", "main"]
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: local
+    hooks:
+      - id: forbid-env-files
+        name: Forbid committing .env files
+        entry: Do not commit .env files (use .env.example instead).
+        language: fail
+        files: '(^|/)\.env(\.(?!example$)[^/]+)?$'
+
+      - id: typecheck
+        name: TypeScript typecheck (bunx tsc --noEmit)
+        entry: bunx tsc --noEmit
+        language: system
+        types_or: [ts, tsx]
+        pass_filenames: false
+        stages: [pre-push]
+
+      - id: build-and-smoke
+        name: Build binary and run --version / --help smoke check
+        entry: bash -c 'bun run build && chmod +x dist/gscli && ./dist/gscli --version && ./dist/gscli --help >/dev/null'
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
