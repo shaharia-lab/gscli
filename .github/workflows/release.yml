@@ -148,19 +148,33 @@ jobs:
     name: Update Homebrew Formula
     needs: create-release
     runs-on: ubuntu-latest
+    # Holds the Homebrew publisher App's credentials. It admits v* tags only, so
+    # no other branch's workflow can read them.
+    environment: publish
     steps:
+      - name: Mint a token for the tap publisher, limited to the tap's contents
+        id: tap-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.HOMEBREW_TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: homebrew-tap
+          permission-contents: write
+
       - name: Update Homebrew formulas
         env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
+          set -o pipefail  # a failed download must fail the job, not hash an error page
           VERSION="${{ github.ref_name }}"
           VERSION_NUM="${VERSION#v}"
           VERSION_CLASS=$(echo "$VERSION_NUM" | tr -d '.')
 
           # Calculate SHA256 for binaries
           echo "Calculating SHA256 checksums..."
-          SHA_MACOS=$(curl -sL "https://github.com/shaharia-lab/gscli/releases/download/${VERSION}/gscli-macos" | sha256sum | cut -d' ' -f1)
-          SHA_LINUX=$(curl -sL "https://github.com/shaharia-lab/gscli/releases/download/${VERSION}/gscli-linux" | sha256sum | cut -d' ' -f1)
+          SHA_MACOS=$(curl -fsSL "https://github.com/shaharia-lab/gscli/releases/download/${VERSION}/gscli-macos" | sha256sum | cut -d' ' -f1)
+          SHA_LINUX=$(curl -fsSL "https://github.com/shaharia-lab/gscli/releases/download/${VERSION}/gscli-linux" | sha256sum | cut -d' ' -f1)
           echo "SHA256 macOS: ${SHA_MACOS}"
           echo "SHA256 Linux: ${SHA_LINUX}"
 
